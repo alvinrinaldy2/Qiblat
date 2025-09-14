@@ -1,0 +1,187 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Salam App - Qiblat</title>
+  <style>
+    body {
+      margin: 0;
+      padding: 0;
+      overflow: hidden;
+      font-family: Arial, sans-serif;
+      background: #ffffff;
+      color: #1f2937;
+    }
+    header {
+      background: linear-gradient(90deg, #065f46, #d97706);
+      color: white;
+      text-align: center;
+      padding: 16px;
+      font-size: 20px;
+      font-weight: bold;
+    }
+    #app {
+      position: relative;
+      width: 100vw;
+      height: calc(100vh - 64px);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      background: radial-gradient(circle at top left, rgba(6,95,70,0.08), transparent 40%), 
+                  radial-gradient(circle at bottom right, rgba(217,119,6,0.08), transparent 40%), 
+                  #ffffff;
+    }
+    #compass {
+      position: relative;
+      width: 300px;
+      height: 300px;
+      border: 8px solid #065f46;
+      border-radius: 50%;
+      background: #fefefe;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    #needle {
+      position: absolute;
+      width: 4px;
+      height: 140px;
+      background: #d97706; /* emas */
+      transform-origin: bottom center;
+      bottom: 50%;
+    }
+    #marker-kaaba {
+      position: absolute;
+      width: 40px;
+      height: 40px;
+      background: url('kaaba-icon.png') no-repeat center center;
+      background-size: contain;
+      bottom: calc(50% + 10px);
+      transform: translateX(-50%);
+      left: 50%;
+    }
+    #info {
+      margin-top: 20px;
+      text-align: center;
+    }
+    #info .angle {
+      font-size: 1.5em;
+      font-weight: bold;
+      color: #065f46;
+    }
+    #info .coords {
+      font-size: 0.9em;
+      color: #374151;
+    }
+    #overlay {
+      position: absolute;
+      top:0; left:0;
+      width:100%; height:100%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      pointer-events: none;
+    }
+    #overlay .arrow {
+      width: 150px;
+      height: 150px;
+      background: url('arrow.png') no-repeat center center;
+      background-size: contain;
+      transform-origin: center center;
+    }
+  </style>
+</head>
+<body>
+
+<header>Salam App - Qiblat</header>
+
+<div id="app">
+  <div id="compass">
+    <div id="needle"></div>
+    <div id="marker-kaaba"></div>
+  </div>
+  <div id="info">
+    <div class="angle">Menghitung …</div>
+    <div class="coords">Lat: --, Lon: --</div>
+  </div>
+  <div id="overlay">
+    <div class="arrow"></div>
+  </div>
+</div>
+
+<script>
+  const kaabaLat = 21.422487;  
+  const kaabaLon = 39.826206;
+
+  const needleEl = document.getElementById('needle');
+  const angleEl = document.querySelector('#info .angle');
+  const coordsEl = document.querySelector('#info .coords');
+  const arrowEl = document.querySelector('#overlay .arrow');
+
+  let currentHeading = 0;
+  let yourLat = null;
+  let yourLon = null;
+
+  function toRadians(deg) { return deg * Math.PI / 180; }
+  function toDegrees(rad) { return rad * 180 / Math.PI; }
+
+  function bearing(lat1, lon1, lat2, lon2) {
+    const φ1 = toRadians(lat1);
+    const φ2 = toRadians(lat2);
+    const Δλ = toRadians(lon2 - lon1);
+    const y = Math.sin(Δλ) * Math.cos(φ2);
+    const x = Math.cos(φ1)*Math.sin(φ2) - Math.sin(φ1)*Math.cos(φ2)*Math.cos(Δλ);
+    let θ = Math.atan2(y, x);
+    θ = toDegrees(θ);
+    return (θ + 360) % 360;
+  }
+
+  function updateDirection() {
+    if (yourLat === null || yourLon === null) {
+      angleEl.textContent = "Menunggu lokasi...";
+      return;
+    }
+    const brng = bearing(yourLat, yourLon, kaabaLat, kaabaLon);
+    const diff = (brng - currentHeading + 360) % 360;
+    needleEl.style.transform = `rotate(${(diff)}deg)`;
+    arrowEl.style.transform = `rotate(${(diff)}deg)`;
+
+    angleEl.textContent = `Arah Qiblat: ${brng.toFixed(1)}° dari Utara`;
+    coordsEl.textContent = `Lat: ${yourLat.toFixed(5)}, Lon: ${yourLon.toFixed(5)}`;
+  }
+
+  if (window.DeviceOrientationEvent) {
+    window.addEventListener('deviceorientationabsolute', (ev) => {
+      if (ev.absolute && ev.alpha !== null) {
+        currentHeading = ev.alpha;
+        updateDirection();
+      }
+    }, true);
+    window.addEventListener('deviceorientation', (ev) => {
+      if (ev.alpha !== null) {
+        currentHeading = ev.alpha;
+        updateDirection();
+      }
+    }, true);
+  } else {
+    alert("Perangkat Anda tidak mendukung sensor orientasi.");
+  }
+
+  if (navigator.geolocation) {
+    navigator.geolocation.getCurrentPosition((pos) => {
+      yourLat = pos.coords.latitude;
+      yourLon = pos.coords.longitude;
+      updateDirection();
+    }, (err) => {
+      coordsEl.textContent = `Error lokasi: ${err.message}`;
+    }, { enableHighAccuracy: true });
+  } else {
+    coordsEl.textContent = "Geolokasi tidak didukung.";
+  }
+</script>
+
+</body>
+</html>
